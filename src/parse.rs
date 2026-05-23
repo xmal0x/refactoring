@@ -715,7 +715,6 @@ fn take<T: Parser>(count: usize, parser: T) -> Take<T> {
 
 const AUTHDATA_SIZE: usize = 1024;
 
-// подсказка: довольно много места на стэке
 /// Данные для авторизации
 #[derive(Debug, Clone, PartialEq)]
 pub struct AuthData([u8; AUTHDATA_SIZE]);
@@ -1395,24 +1394,9 @@ impl Parsable for LogLine {
     }
 }
 
-/// Парсер строки логов
-pub struct LogLineParser {
-    parser: std::sync::OnceLock<<LogLine as Parsable>::Parser>,
+pub fn parse_log_line(input: &str) -> Result<(&str, LogLine), ()> {
+    LogLine::parser().parse(input)
 }
-/// fn parse<'a>(&self, input: &'a str) -> Result<(&'a str, Self::Dest), ()>
-impl LogLineParser {
-    pub fn parse<'a>(&self, input: &'a str) -> Result<(&'a str, LogLine), ()> {
-        self.parser
-            .get_or_init(|| <LogLine as Parsable>::parser())
-            .parse(input)
-    }
-}
-// подсказка: singleton, без которого можно обойтись
-// парсеры не страшно вытащить в pub
-/// Единожды собранный парсер логов
-pub static LOG_LINE_PARSER: LogLineParser = LogLineParser {
-    parser: std::sync::OnceLock::new(),
-};
 
 #[cfg(test)]
 mod test {

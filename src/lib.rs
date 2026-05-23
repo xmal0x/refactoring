@@ -53,7 +53,7 @@ impl<R: BufRead> Iterator for LogIterator<R> {
                 continue;
             }
 
-            let (remaining, result) = LOG_LINE_PARSER.parse(line.trim()).ok()?;
+            let (remaining, result) = parse_log_line(line.trim()).ok()?;
 
             if remaining.trim().is_empty() {
                 return Some(result);
@@ -62,7 +62,6 @@ impl<R: BufRead> Iterator for LogIterator<R> {
     }
 }
 
-// подсказка: RefCell вообще не нужен
 /// Принимает поток байт, отдаёт отфильтрованные и распарсенные логи
 pub fn read_log<R: BufRead>(input: R, mode: ReadMode, request_ids: Vec<u32>) -> Vec<LogLine> {
     let logs = LogIterator::new(input);
@@ -172,13 +171,9 @@ App::Journal BuyAsset UserBacket{"user_id":"Alice","backet":Backet{"asset_id":"m
 
     #[test]
     fn test_all() {
-        // let refcell1: std::rc::Rc<std::cell::RefCell<Box<dyn MyReader>>> =
-        // std::rc::Rc::new(std::cell::RefCell::new(Box::new(SOURCE1.as_bytes())));
         let input = std::io::Cursor::new(SOURCE1.as_bytes());
         let reader = std::io::BufReader::new(input);
         assert_eq!(read_log(reader, ReadMode::All, vec![]).len(), 1);
-        // let refcell: std::rc::Rc<std::cell::RefCell<Box<dyn MyReader>>> =
-        //     std::rc::Rc::new(std::cell::RefCell::new(Box::new(SOURCE.as_bytes())));
         let input = std::io::Cursor::new(SOURCE.as_bytes());
         let reader = std::io::BufReader::new(input);
         let all_parsed = read_log(reader, ReadMode::All, vec![]);

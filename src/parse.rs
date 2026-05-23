@@ -1,16 +1,12 @@
 /// Трейт, чтобы **реализовывать** и **требовать** метод 'распарсь и покажи,
 /// что распарсить осталось'
-trait Parser {
+pub trait Parser {
     type Dest;
-    // подсказка: здесь можно переделать
-    // на `fn parse<'a>(&self,input:&'a str)->Result<(&'a str, Self::Dest)>`
-    // (возможно, самое трудоёмкое; в своих проектах проще сразу не допускать)
-    // fn parse(&self, input: String) -> Result<(String, Self::Dest), ()>;
     fn parse<'a>(&self, input: &'a str) -> Result<(&'a str, Self::Dest), ()>;
 }
 /// Вспомогательный трейт, чтобы писать собственный десериализатор
 /// (по решаемой задаче - отдалённый аналог `serde::Deserialize`)
-trait Parsable: Sized {
+pub trait Parsable: Sized {
     type Parser: Parser<Dest = Self>;
     fn parser() -> Self::Parser;
 }
@@ -125,7 +121,7 @@ fn do_unquote_non_escaped<'a>(input: &'a str) -> Result<(&'a str, &'a str), ()> 
 }
 /// Парсер кавычек
 #[derive(Debug, Clone)]
-struct Unquote;
+pub struct Unquote;
 impl Parser for Unquote {
     type Dest = String;
     fn parse<'a>(&self, input: &'a str) -> Result<(&'a str, Self::Dest), ()> {
@@ -148,7 +144,7 @@ impl Parser for AsIs {
 /// Парсер константных строк
 /// (аналог `nom::bytes::complete::tag`)
 #[derive(Debug, Clone)]
-struct Tag {
+pub struct Tag {
     tag: &'static str,
 }
 impl Parser for Tag {
@@ -180,7 +176,7 @@ fn quoted_tag(tag: &'static str) -> QuotedTag {
 }
 /// Комбинатор, пробрасывающий строку без лидирующих пробелов
 #[derive(Debug, Clone)]
-struct StripWhitespace<T> {
+pub struct StripWhitespace<T> {
     parser: T,
 }
 impl<T: Parser> Parser for StripWhitespace<T> {
@@ -203,7 +199,7 @@ fn strip_whitespace<T: Parser>(parser: T) -> StripWhitespace<T> {
 /// строкой - строка, оставшаяся после парсера3.
 /// (аналог `delimited` из `nom`)
 #[derive(Debug, Clone)]
-struct Delimited<Prefix, T, Suffix> {
+pub struct Delimited<Prefix, T, Suffix> {
     prefix_to_ignore: Prefix,
     dest_parser: T,
     suffix_to_ignore: Suffix,
@@ -243,7 +239,7 @@ where
 /// Комбинатор-отображение. Парсит дочерним парсером, преобразует результат так,
 /// как вызывающему хочется
 #[derive(Debug, Clone)]
-struct Map<T, M> {
+pub struct Map<T, M> {
     parser: T,
     map: M,
 }
@@ -262,7 +258,7 @@ fn map<T: Parser, Dest: Sized, M: Fn(T::Dest) -> Dest>(parser: T, map: M) -> Map
 /// Комбинатор с отбрасываемым префиксом, упрощённая версия [Delimited]
 /// (аналог `preceeded` из `nom`)
 #[derive(Debug, Clone)]
-struct Preceded<Prefix, T> {
+pub struct Preceded<Prefix, T> {
     prefix_to_ignore: Prefix,
     dest_parser: T,
 }
@@ -291,7 +287,7 @@ where
 /// Комбинатор, который требует, чтобы все дочерние парсеры отработали,
 /// (аналог `all` из `nom`)
 #[derive(Debug, Clone)]
-struct All<T> {
+pub struct All<T> {
     parser: T,
 }
 impl<A0, A1> Parser for All<(A0, A1)>
@@ -370,7 +366,7 @@ fn all4<A0: Parser, A1: Parser, A2: Parser, A3: Parser>(
 /// Для простоты реализации, запятая всегда нужна в конце пары ключ-значение,
 /// простое '"ключ":значение' читаться не будет
 #[derive(Debug, Clone)]
-struct KeyValue<T> {
+pub struct KeyValue<T> {
     parser: Delimited<
         All<(StripWhitespace<QuotedTag>, StripWhitespace<Tag>)>,
         StripWhitespace<T>,
@@ -404,7 +400,7 @@ fn key_value<T: Parser>(key: &'static str, value_parser: T) -> KeyValue<T> {
 /// том порядке, в каком `Permutation` был сконструирован
 /// (аналог `permutation` из `nom`)
 #[derive(Debug, Clone)]
-struct Permutation<T> {
+pub struct Permutation<T> {
     parsers: T,
 }
 impl<A0, A1> Parser for Permutation<(A0, A1)>
@@ -505,7 +501,7 @@ fn permutation3<A0: Parser, A1: Parser, A2: Parser>(
 /// скобками.
 /// Для простоты реализации, после каждого элемента списка должна быть запятая
 #[derive(Debug, Clone)]
-struct List<T> {
+pub struct List<T> {
     parser: T,
 }
 impl<T: Parser> Parser for List<T> {
@@ -540,7 +536,7 @@ fn list<T: Parser>(parser: T) -> List<T> {
 /// получен первым из дочерних комбинаторов
 /// (аналог `alt` из `nom`)
 #[derive(Debug, Clone)]
-struct Alt<T> {
+pub struct Alt<T> {
     parser: T,
 }
 impl<A0, A1, Dest> Parser for Alt<(A0, A1)>
@@ -695,7 +691,7 @@ fn alt8<
 
 /// Комбинатор для применения дочернего парсера N раз
 /// (аналог `take` из `nom`)
-struct Take<T> {
+pub struct Take<T> {
     count: usize,
     parser: T,
 }
@@ -935,36 +931,9 @@ impl Parsable for Announcements {
     }
 }
 
-// просто обёртки
-// подсказка: почему бы не заменить на один дженерик?
-/// Обёртка для парсинга [AssetDsc]
-pub fn just_parse_asset_dsc<'a>(input: &'a str) -> Result<(&'a str, AssetDsc), ()> {
-    <AssetDsc as Parsable>::parser().parse(input)
+pub fn just_parse<'a, T: Parsable>(input: &'a str) -> Result<(&'a str, T), ()> {
+    T::parser().parse(input)
 }
-/// Обёртка для парсинга [Backet]
-pub fn just_parse_backet<'a>(input: &'a str) -> Result<(&'a str, Backet), ()> {
-    <Backet as Parsable>::parser().parse(input)
-}
-/// Обёртка для парсинга [UserCash]
-pub fn just_user_cash<'a>(input: &'a str) -> Result<(&'a str, UserCash), ()> {
-    <UserCash as Parsable>::parser().parse(input)
-}
-/// Обёртка для парсинга [UserBacket]
-pub fn just_user_backet<'a>(input: &'a str) -> Result<(&'a str, UserBacket), ()> {
-    <UserBacket as Parsable>::parser().parse(input)
-}
-/// Обёртка для парсинга [UserBackets]
-pub fn just_user_backets<'a>(input: &'a str) -> Result<(&'a str, UserBackets), ()> {
-    <UserBackets as Parsable>::parser().parse(input)
-}
-/// Обёртка для парсинга [Announcements]
-pub fn just_parse_anouncements<'a>(input: &'a str) -> Result<(&'a str, Announcements), ()> {
-    <Announcements as Parsable>::parser().parse(input)
-}
-
-// pub fn just_parse<T: Parsable>(input: String) -> Result<(String, T), ()> {
-//     <T as Parsable>::parser().parse(input)
-// }
 
 /// Все виды логов
 #[derive(Debug, Clone, PartialEq)]
